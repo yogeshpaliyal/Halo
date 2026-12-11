@@ -583,7 +583,7 @@ class HaloService : Service() {
         if (repo.launch(app)) {
             Prefs.addSwitch(this)
             // Local tally for the Recap; quick actions aren't app switches.
-            if (app.action == null && !app.isFolder) Stats.record(this, app.key, kind)
+            if (app.isApp) Stats.record(this, app.key, kind)
         }
     }
 

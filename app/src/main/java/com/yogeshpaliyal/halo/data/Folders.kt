@@ -80,6 +80,13 @@ object Folders {
         Prefs.setFavorites(context, Prefs.favorites(context) - key)
     }
 
+    /** Takes [key] out of every folder, e.g. when a shortcut is deleted. */
+    fun removeItem(context: Context, key: String) {
+        val folders = all(context)
+        if (folders.none { key in it.apps }) return
+        write(context, folders.map { it.copy(apps = it.apps - key) })
+    }
+
     /** Favourite keys with folders swapped for the apps inside them. */
     fun expand(context: Context, keys: List<String>): Set<String> {
         val folders = all(context).associateBy { it.key }

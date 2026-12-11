@@ -62,6 +62,12 @@ import com.yogeshpaliyal.halo.data.Folder
 import com.yogeshpaliyal.halo.data.Folders
 import com.yogeshpaliyal.halo.data.Permissions
 import com.yogeshpaliyal.halo.data.Prefs
+import com.yogeshpaliyal.halo.data.Shortcut
+import com.yogeshpaliyal.halo.data.ShortcutResult
+import com.yogeshpaliyal.halo.data.Shortcuts
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.compose.foundation.layout.Column
 import com.yogeshpaliyal.halo.overlay.NotificationBadges
 import com.yogeshpaliyal.halo.overlay.HaloService
 import kotlinx.coroutines.Dispatchers
@@ -121,8 +127,44 @@ fun HomeScreen() {
     LaunchedEffect(foldersVersion, resumeTick) {
         folderEntries = withContext(Dispatchers.IO) { Folders.all(context).mapNotNull { repo.entryFor(it.key) } }
     }
+    // Links and app shortcuts the user made. They're offered in every picker that takes items
+    // for the dial (favourites, folders, tap gestures), next to quick actions.
+    var shortcutsVersion by remember { mutableIntStateOf(0) }
+    var shortcutEntries by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    LaunchedEffect(shortcutsVersion, resumeTick) {
+        shortcutEntries = withContext(Dispatchers.IO) { repo.shortcuts() }
+    }
+    val dialItems = remember(shortcutEntries, apps) { shortcutEntries + apps }
+    // The link being added (null shortcut) or the shortcut being edited.
+    var editingShortcut by remember { mutableStateOf<ShortcutEdit?>(null) }
+    var showShortcutSources by remember { mutableStateOf(false) }
+    var pendingSourceLabel by rememberSaveable { mutableStateOf("") }
+    val backToPickerAfterShortcut = remember { mutableStateOf(false) }
     var backToPicker by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
+    fun shortcutsChanged() {
+        favorites = Prefs.favorites(context)
+        shortcutsVersion++
+        foldersVersion++ // a deleted shortcut leaves its folders
+        if (backToPickerAfterShortcut.value) {
+            backToPickerAfterShortcut.value = false
+            showPicker = true
+        }
+    }
+    val shortcutLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val outcome = if (result.resultCode == android.app.Activity.RESULT_OK) {
+            Shortcuts.saveFromApp(context, result.data, pendingSourceLabel)
+        } else {
+            ShortcutResult.CANCELLED
+        }
+        when (outcome) {
+            ShortcutResult.ADDED_FAVORITES_FULL -> R.string.shortcut_added_full
+            ShortcutResult.HOME_ONLY -> R.string.app_shortcut_home_only
+            ShortcutResult.UNSUPPORTED -> R.string.app_shortcut_unsupported
+            ShortcutResult.ADDED, ShortcutResult.CANCELLED -> null
+        }?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        shortcutsChanged()
+    }
     var showRecents by remember { mutableStateOf(Prefs.showRecents(context)) }
     var hiddenRecents by remember { mutableStateOf(Prefs.hiddenRecents(context)) }
     var recentCount by remember { mutableIntStateOf(Prefs.recentCount(context)) }
@@ -347,7 +389,13 @@ fun HomeScreen() {
                     onRemove = { favorites = Prefs.toggleFavorite(context, it.key) },
                     onMove = { index, delta -> favorites = Prefs.moveFavorite(context, index, delta) },
                     onSwap = { from, to -> favorites = Prefs.swapFavorites(context, from, to) },
-                    onEditFolder = { entry -> editingFolder = Folders.get(context, entry.key) },
+                    onEditFolder = { entry ->
+                        if (entry.isShortcut) {
+                            Shortcuts.get(context, entry.key)?.let { editingShortcut = ShortcutEdit(it) }
+                        } else {
+                            editingFolder = Folders.get(context, entry.key)
+                        }
+                    },
                 )
             }
             item {
@@ -477,7 +525,7 @@ fun HomeScreen() {
         // Usage events only cover the personal profile, so offer just those apps.
         AppPickerSheet(
             loading = !appsLoaded,
-            apps = apps.filter { it.action == null && !it.isWork },
+            apps = apps.filter { it.isApp && !it.isWork },
             selected = hideInApps.toList(),
             onToggle = { hideInApps = Prefs.toggleHideInApp(context, it.packageName) },
             onDismiss = { showHideAppsPicker = false },
@@ -492,7 +540,7 @@ fun HomeScreen() {
         // One app (or quick action) per gesture: picking one saves it and closes.
         AppPickerSheet(
             loading = !appsLoaded,
-            apps = apps,
+            apps = dialItems,
             selected = listOfNotNull(if (which == TAP) tapAppKey else doubleTapAppKey),
             onToggle = { app ->
                 if (which == TAP) {
@@ -516,7 +564,7 @@ fun HomeScreen() {
         // Recents only ever come from the personal profile, so offer just those apps.
         AppPickerSheet(
             loading = !appsLoaded,
-            apps = apps.filter { it.action == null && !it.isWork },
+            apps = apps.filter { it.isApp && !it.isWork },
             selected = hiddenRecents.toList(),
             onToggle = { hiddenRecents = Prefs.toggleHiddenRecent(context, it.packageName) },
             onDismiss = { showHiddenPicker = false },
@@ -531,7 +579,7 @@ fun HomeScreen() {
         val isNew = Folders.get(context, folder.key) == null
         AppPickerSheet(
             loading = !appsLoaded,
-            apps = apps,
+            apps = dialItems,
             selected = folder.apps,
             onToggle = { app ->
                 val list = folder.apps.toMutableList()
@@ -591,25 +639,96 @@ fun HomeScreen() {
     if (showPicker) {
         AppPickerSheet(
             loading = !appsLoaded,
-            apps = folderEntries + apps,
+            apps = folderEntries + shortcutEntries + apps,
             selected = favorites,
             onToggle = { favorites = Prefs.toggleFavorite(context, it.key) },
             onDismiss = { showPicker = false },
             leadingRow = {
-                NewFolderRow(enabled = favorites.size < Prefs.MAX_FAVORITES) {
-                    showPicker = false
-                    backToPicker = true
-                    editingFolder = Folders.newFolder()
+                val room = favorites.size < Prefs.MAX_FAVORITES
+                Column {
+                    NewFolderRow(enabled = room) {
+                        showPicker = false
+                        backToPicker = true
+                        editingFolder = Folders.newFolder()
+                    }
+                    AddLinkRow(enabled = room) {
+                        showPicker = false
+                        backToPickerAfterShortcut.value = true
+                        editingShortcut = ShortcutEdit(null)
+                    }
+                    AddAppShortcutRow(enabled = room) {
+                        showPicker = false
+                        backToPickerAfterShortcut.value = true
+                        showShortcutSources = true
+                    }
                 }
             },
             onEditFolder = { entry ->
                 showPicker = false
-                backToPicker = true
-                editingFolder = Folders.get(context, entry.key)
+                if (entry.isShortcut) {
+                    backToPickerAfterShortcut.value = true
+                    Shortcuts.get(context, entry.key)?.let { editingShortcut = ShortcutEdit(it) }
+                } else {
+                    backToPicker = true
+                    editingFolder = Folders.get(context, entry.key)
+                }
+            },
+        )
+    }
+
+    editingShortcut?.let { edit ->
+        val shortcut = edit.shortcut
+        ShortcutDialog(
+            shortcut = shortcut,
+            onSaveLink = { label, url ->
+                if (!Shortcuts.saveLink(context, shortcut?.id, label, url)) {
+                    Toast.makeText(context, R.string.shortcut_added_full, Toast.LENGTH_LONG).show()
+                }
+                editingShortcut = null
+                shortcutsChanged()
+            },
+            onRename = { label ->
+                shortcut?.let { Shortcuts.rename(context, it.key, label) }
+                editingShortcut = null
+                shortcutsChanged()
+            },
+            onDelete = {
+                shortcut?.let { Shortcuts.delete(context, it.key) }
+                editingShortcut = null
+                shortcutsChanged()
+            },
+            onDismiss = {
+                editingShortcut = null
+                shortcutsChanged()
+            },
+        )
+    }
+
+    if (showShortcutSources) {
+        ShortcutSourceSheet(
+            onPick = { source ->
+                showShortcutSources = false
+                pendingSourceLabel = source.label
+                try {
+                    shortcutLauncher.launch(Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(source.component))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, R.string.app_shortcut_unsupported, Toast.LENGTH_SHORT).show()
+                    shortcutsChanged()
+                } catch (_: SecurityException) {
+                    Toast.makeText(context, R.string.app_shortcut_unsupported, Toast.LENGTH_SHORT).show()
+                    shortcutsChanged()
+                }
+            },
+            onDismiss = {
+                showShortcutSources = false
+                shortcutsChanged()
             },
         )
     }
 }
+
+/** Wraps the shortcut being edited so "add a new link" (null) is a state of its own. */
+private class ShortcutEdit(val shortcut: Shortcut?)
 
 /** Which gesture the single-app picker is choosing for. */
 private const val TAP = 0
