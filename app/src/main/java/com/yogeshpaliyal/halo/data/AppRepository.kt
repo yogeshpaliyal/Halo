@@ -10,6 +10,7 @@ import android.content.pm.LauncherActivityInfo
 import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
@@ -20,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * One item that can sit in the menu: a launchable app in one profile, or a [QuickAction].
+ * One item that can sit in the menu: a launchable app in one profile, a [QuickAction], a
+ * folder, or a user-made [Shortcut] (a link or another app's shortcut).
  * The same package can exist twice (personal + work), so items are identified by [key].
  */
 data class AppEntry(
@@ -42,6 +44,10 @@ data class AppEntry(
     val children: List<AppEntry> = emptyList(),
 ) {
     val isFolder: Boolean get() = Folders.isFolderKey(key)
+    val isShortcut: Boolean get() = Shortcuts.isShortcutKey(key)
+
+    /** A real app: not a quick action, folder or shortcut. */
+    val isApp: Boolean get() = action == null && !isFolder && !isShortcut
 
     val icon: Drawable by lazy { iconLoader() }
 }
@@ -79,6 +85,28 @@ class AppRepository(context: Context) {
     /** Quick actions offered in the favourites picker, before the apps. */
     fun quickActions(): List<AppEntry> = QuickAction.entries.mapNotNull { actionEntry(it) }
 
+    /** Links and app shortcuts the user added, oldest first. */
+    fun shortcuts(): List<AppEntry> = Shortcuts.all(context).map(::shortcutEntry)
+
+    private fun shortcutEntry(shortcut: Shortcut): AppEntry = AppEntry(
+        key = shortcut.key,
+        packageName = "",
+        label = shortcut.label,
+        iconLoader = {
+            val style = IconShapes.style(context)
+            iconCache.getOrPut("${shortcut.key}|${shortcut.intentUri.hashCode()}#${style.cacheKey}") {
+                val raw = Shortcuts.icon(context, shortcut)
+                // Only app icons (a link's app) follow the shape; a shortcut's own picture and
+                // the link icon are already round, like quick actions.
+                if (raw is AdaptiveIconDrawable) IconShapes.apply(context, raw, style) else raw
+            }
+        },
+        component = null,
+        user = null,
+        isWork = false,
+        available = true,
+    )
+
     private fun actionEntry(action: QuickAction): AppEntry? {
         if (!QuickActions.isAvailable(context, action)) return null
         val icon = ContextCompat.getDrawable(context, QuickActions.iconRes(action)) ?: return null
@@ -98,6 +126,7 @@ class AppRepository(context: Context) {
     fun entryFor(key: String): AppEntry? {
         if (key.startsWith(QuickAction.PREFIX)) return QuickAction.fromKey(key)?.let(::actionEntry)
         if (Folders.isFolderKey(key)) return folderEntry(key)
+        if (Shortcuts.isShortcutKey(key)) return Shortcuts.get(context, key)?.let(::shortcutEntry)
         val pkg = key.substringBefore('@')
         val user = if ('@' in key) {
             key.substringAfter('@').toLongOrNull()?.let { userManager.getUserForSerialNumber(it) }
@@ -206,6 +235,8 @@ class AppRepository(context: Context) {
             false // folders open in the menu, never launch
         } else if (action != null) {
             QuickActions.perform(context, action)
+        } else if (app.isShortcut) {
+            Shortcuts.get(context, app.key)?.let { Shortcuts.open(context, it) } ?: false
         } else {
             launcherApps.startMainActivity(app.component, app.user, null, null)
             true

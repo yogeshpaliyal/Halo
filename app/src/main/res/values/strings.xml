@@ -367,4 +367,27 @@
     <string name="group_position">Position</string>
     <string name="group_auto_hide">Auto-hide</string>
     <string name="group_notifications">Notifications</string>
+    <!-- Links and app shortcuts in the favourites picker -->
+    <string name="link_new">Add a link</string>
+    <string name="link_new_desc">Open a website or address in one tap</string>
+    <string name="link_edit">Edit link</string>
+    <string name="link_url">Address</string>
+    <string name="link_url_hint">example.com</string>
+    <string name="link_url_invalid">That doesn\'t look like a web address</string>
+    <string name="app_shortcut_new">Add an app shortcut</string>
+    <string name="app_shortcut_new_desc">Call a contact, open a bookmark, get directions and more</string>
+    <string name="app_shortcut_edit">Edit shortcut</string>
+    <string name="app_shortcut_sheet_desc">Pick an app, then choose what its shortcut opens.</string>
+    <string name="app_shortcut_none">None of your apps offer shortcuts.</string>
+    <string name="app_shortcut_home_only">This app only makes shortcuts for the home screen, so Halo can\'t use it.</string>
+    <string name="app_shortcut_unsupported">Halo can\'t open this shortcut.</string>
+    <string name="shortcut_added_full">Added, but your favourites are full. Free a slot to put it on the dial.</string>
+    <string name="shortcut_name">Name</string>
+    <string name="shortcut_name_hint">Shortcut name</string>
+    <string name="shortcut_delete">Delete</string>
+    <string name="shortcut_add">Add</string>
+    <string name="shortcut_save">Save</string>
+    <string name="shortcut_open_failed">Couldn\'t open this shortcut</string>
+    <string name="tag_link">Link</string>
+    <string name="tag_shortcut">Shortcut</string>
 </resources>

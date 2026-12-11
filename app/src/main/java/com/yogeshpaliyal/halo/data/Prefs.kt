@@ -43,6 +43,7 @@ object Prefs {
     const val KEY_HIDE_IN_APPS = "hide_in_apps"
     const val KEY_NOTIFICATION_DOTS = "notification_dots"
     const val KEY_FOLDERS = "folders"
+    const val KEY_SHORTCUTS = "shortcuts"
     const val KEY_BUBBLE_PALETTE = "bubble_palette"
     const val KEY_BUBBLE_CHARACTER = "bubble_character"
     const val KEY_BUBBLE_ANIMATIONS = "bubble_animations"
@@ -97,6 +98,10 @@ object Prefs {
 
     fun foldersJson(context: Context): String? = sp(context).getString(KEY_FOLDERS, null)
     fun setFoldersJson(context: Context, json: String) = sp(context).edit { putString(KEY_FOLDERS, json) }
+
+    /** Links and app shortcuts, see [Shortcuts]. */
+    fun shortcutsJson(context: Context): String? = sp(context).getString(KEY_SHORTCUTS, null)
+    fun setShortcutsJson(context: Context, json: String) = sp(context).edit { putString(KEY_SHORTCUTS, json) }
 
     /** Recent apps fill the dial's outer ring. On by default; off leaves favourites and sliders only. */
     fun showRecents(context: Context): Boolean = sp(context).getBoolean(KEY_SHOW_RECENTS, true)

@@ -9,6 +9,7 @@ Halo is a floating app switcher for Android, developed by Yogesh Paliyal. In sho
 Halo saves only its own settings, in the app's private storage on your device:
 
 - the apps you picked as favourites, and their order
+- links and app shortcuts you add to the dial (their name, address or what they open, and their icon)
 - where the bubble sits on the screen, and whether it's turned on
 - your gesture settings: tap action, hold delay and haptics
 
@@ -30,6 +31,7 @@ This information never leaves your phone through Halo. It is deleted when you un
 | Recap tally (on your phone) | Which apps you open with Halo, when (hour) and with which gesture, as daily counts for the last 62 days. Used only to make your Recap on your phone; never uploaded. You can reset it from the Recap. |
 | Modify system settings (optional) | Only to change screen brightness from the brightness slider around the dial. Halo asks for it the first time you use that slider and changes nothing else. Media volume needs no permission. |
 | List installed apps | Shows your apps so you can choose favourites, and opens the app you pick. The list stays on your phone. |
+| Links and app shortcuts (optional) | Only if you add one: Halo lists apps that offer shortcuts, opens the one you pick so you can choose what its shortcut opens, and checks which app opens a saved link to show its icon. Halo opens the link or shortcut only when you tap it, and doesn't visit links itself. |
 
 Halo has **no** internet, location, contacts, camera, microphone, storage or accessibility permissions.
 

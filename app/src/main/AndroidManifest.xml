@@ -20,7 +20,7 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Package visibility: only launchable apps and home screens. -->
+    <!-- Package visibility: launchable apps, home screens, shortcut makers and link handlers. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -29,6 +29,19 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- Apps that offer shortcuts (contact to call, bookmark…) for "Add an app shortcut". -->
+        <intent>
+            <action android:name="android.intent.action.CREATE_SHORTCUT" />
+        </intent>
+        <!-- Which app opens a saved link, to show its icon on the dial. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
         </intent>
     </queries>
 

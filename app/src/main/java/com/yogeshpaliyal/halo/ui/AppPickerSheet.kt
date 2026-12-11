@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yogeshpaliyal.halo.data.AppEntry
 import com.yogeshpaliyal.halo.data.Prefs
+import com.yogeshpaliyal.halo.data.Shortcuts
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,7 +69,7 @@ fun AppPickerSheet(
     header: (@Composable () -> Unit)? = null,
     /** First row of the list, above the apps (e.g. "New folder"). Hidden while searching. */
     leadingRow: (@Composable () -> Unit)? = null,
-    /** Shows an edit button on folder rows. */
+    /** Shows an edit button on folder, link and app-shortcut rows. */
     onEditFolder: ((AppEntry) -> Unit)? = null,
     /** True while the app list is still being read; shows a spinner under what's ready. */
     loading: Boolean = false,
@@ -160,8 +161,12 @@ fun AppPickerSheet(
                         Spacer(Modifier.width(8.dp))
                         FolderTag(app.children.size)
                     }
+                    if (app.isShortcut) {
+                        Spacer(Modifier.width(8.dp))
+                        ShortcutTag(app.key)
+                    }
                     Spacer(Modifier.weight(1f))
-                    if (app.isFolder && onEditFolder != null) {
+                    if ((app.isFolder || app.isShortcut) && onEditFolder != null) {
                         IconButton(onClick = { onEditFolder(app) }) {
                             Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.edit_item, app.label))
                         }
@@ -231,6 +236,22 @@ fun FolderTag(count: Int) {
         modifier = Modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** "Link" or "Shortcut" tag for a user-made item. */
+@Composable
+fun ShortcutTag(key: String) {
+    val context = LocalContext.current
+    val isLink = remember(key) { Shortcuts.get(context, key)?.isLink == true }
+    Text(
+        stringResource(if (isLink) R.string.tag_link else R.string.tag_shortcut),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }

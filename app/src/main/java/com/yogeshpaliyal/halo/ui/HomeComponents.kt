@@ -454,7 +454,7 @@ fun FavoritesCard(
                                     canMoveDown = index < favorites.lastIndex,
                                     onMove = { delta -> onMove(index, delta) },
                                     onRemove = { onRemove(app) },
-                                    onEdit = if (app.isFolder) ({ onEditFolder(app) }) else null,
+                                    onEdit = if (app.isFolder || app.isShortcut) ({ onEditFolder(app) }) else null,
                                     dragModifier = Modifier.pointerInput(app.key, index) {
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = {
