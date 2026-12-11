@@ -1004,7 +1004,7 @@ fun RecentsCard(
                     value = recentCount,
                     options = (1..Prefs.MAX_RECENTS).toList(),
                     label = { it.toString() },
-                    detail = { plural(R.plurals.recent_count_detail, it) },
+                    detail = { res.getQuantityString(R.plurals.recent_count_detail, it, it) },
                     optionIcon = { SettingIcons.Menu },
                     onSelect = onRecentCount,
                 )
