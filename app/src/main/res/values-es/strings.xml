@@ -166,6 +166,7 @@
     <string name="character_sprout">Brote</string>
     <string name="character_star">Estrella</string>
     <string name="character_bot">Bot</string>
+    <string name="character_santa">Papá Noel</string>
     <string name="palette_wallpaper">Fondo</string>
     <string name="palette_midnight">Medianoche</string>
     <string name="palette_sunset">Atardecer</string>
@@ -209,6 +210,7 @@
     <string name="dial_glass">Cristal</string>
     <string name="dial_neon">Neón</string>
     <string name="dial_daylight">Día</string>
+    <string name="dial_christmas">Navidad</string>
 
     <!-- Custom avatar -->
     <string name="character_custom">Tu foto</string>

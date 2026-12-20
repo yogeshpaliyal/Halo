@@ -81,6 +81,8 @@ enum class BubbleCharacter(@StringRes val labelRes: Int) {
     SPROUT(R.string.character_sprout),
     STAR(R.string.character_star),
     BOT(R.string.character_bot),
+    /** Festive: a jolly face with a white beard and a red hat. Its own hat replaces head accessories. */
+    SANTA(R.string.character_santa),
     /** The user's own photo, in a ring of the chosen colour. */
     CUSTOM(R.string.character_custom),
 }
@@ -159,7 +161,12 @@ class BubbleRenderer {
             body.shader = LinearGradient(cx, cy - r, cx, cy + r, palette.top, palette.bottom, Shader.TileMode.CLAMP)
             shaderKey = key
         }
-        val wearing = if (character == BubbleCharacter.CLASSIC) Accessory.NONE else accessory
+        val wearing = when {
+            character == BubbleCharacter.CLASSIC -> Accessory.NONE
+            // Santa already wears his hat.
+            character == BubbleCharacter.SANTA && accessory.onTop -> Accessory.NONE
+            else -> accessory
+        }
         if (wearing.onTop) {
             // Shrink toward the bottom so the hat has room inside the bubble.
             canvas.save()
@@ -180,6 +187,7 @@ class BubbleRenderer {
             BubbleCharacter.SPROUT -> sprout(canvas, cx, cy, r)
             BubbleCharacter.STAR -> star(canvas, cx, cy, r)
             BubbleCharacter.BOT -> bot(canvas, cx, cy, r)
+            BubbleCharacter.SANTA -> santa(canvas, cx, cy, r)
             BubbleCharacter.CUSTOM -> customImage?.let { photo(canvas, cx, cy, r, it) } ?: classic(canvas, cx, cy, r)
         }
     }
@@ -195,6 +203,7 @@ class BubbleRenderer {
         BubbleCharacter.SPROUT -> { val hr = r * 0.78f; val hy = cy + r * 0.18f; Anchor(cx, hy - hr, hr, hy - hr * 0.08f, hr * 0.34f, hr) }
         BubbleCharacter.STAR -> Anchor(cx, cy - r * 0.84f, r * 0.55f, cy + r * 0.04f, r * 0.82f * 0.26f, r * 0.82f)
         BubbleCharacter.BOT -> { val hw = r * 0.78f; val hy = cy + r * 0.14f; Anchor(cx, hy - hw * 0.84f, hw, hy - hw * 0.1f, hw * 0.36f, hw) }
+        BubbleCharacter.SANTA -> { val fr = r * 0.52f; val fy = cy + r * 0.1f; Anchor(cx, fy - fr, fr, fy - fr * 0.12f, fr * 0.36f, fr) }
         BubbleCharacter.CUSTOM -> Anchor(cx, cy - r * 0.86f, r * 0.86f, cy - r * 0.1f, r * 0.3f, r)
         else -> Anchor(cx, cy - r * 0.86f, r * 0.94f, cy - r * 0.08f, r * 0.3f, r) // Blob
     }
@@ -575,6 +584,64 @@ class BubbleRenderer {
         }
     }
 
+    private fun santa(c: Canvas, cx: Float, cy: Float, r: Float) {
+        // The bubble in the chosen colour behind him, so the palette still matters.
+        c.drawCircle(cx, cy, r * 0.94f, body)
+        val fr = r * 0.52f
+        val fy = cy + r * 0.1f
+        // Face.
+        extraFill.color = SANTA_SKIN
+        c.drawCircle(cx, fy, fr, extraFill)
+        // Beard: puffs drawn outline first and then filled, so only the outside edge shows.
+        val puffs = arrayOf(
+            floatArrayOf(0f, 0.46f, 0.36f),
+            floatArrayOf(-0.4f, 0.26f, 0.24f), floatArrayOf(0.4f, 0.26f, 0.24f),
+            floatArrayOf(-0.22f, 0.58f, 0.24f), floatArrayOf(0.22f, 0.58f, 0.24f),
+            floatArrayOf(0f, 0.74f, 0.17f),
+        )
+        accLine.color = SANTA_OUTLINE
+        accLine.strokeWidth = r * 0.04f
+        for (p in puffs) c.drawCircle(cx + r * p[0], cy + r * p[1], r * p[2], accLine)
+        extraFill.color = SANTA_FUR
+        for (p in puffs) c.drawCircle(cx + r * p[0], cy + r * p[1], r * p[2], extraFill)
+        // Rosy cheeks, eyes in a dark colour whatever the palette, nose and moustache.
+        c.drawCircle(cx - fr * 0.58f, fy + fr * 0.08f, fr * 0.15f, blush)
+        c.drawCircle(cx + fr * 0.58f, fy + fr * 0.08f, fr * 0.15f, blush)
+        face.color = SANTA_EYES
+        stroke.color = SANTA_EYES
+        eyes(c, cx, fy - fr * 0.12f, fr, spacing = 0.36f)
+        if (mood == Mood.HAPPY) smile(c, cx, fy + fr * 0.62f, fr * 0.16f, fr)
+        for (side in listOf(-1f, 1f)) {
+            rect.set(cx + side * fr * 0.02f, fy + fr * 0.26f, cx + side * fr * 0.46f, fy + fr * 0.5f)
+            rect.sort()
+            c.drawOval(rect, extraFill)
+        }
+        extraFill.color = SANTA_NOSE
+        c.drawCircle(cx, fy + fr * 0.22f, fr * 0.14f, extraFill)
+        face.color = palette.face
+        stroke.color = palette.face
+        // Hat, flopping to the right; the tip sways on wiggle.
+        val base = fy - fr * 0.62f
+        c.save()
+        c.rotate(wiggle * 8f, cx, base)
+        path.reset()
+        path.moveTo(cx - fr * 1.02f, base)
+        path.quadTo(cx - fr * 0.5f, cy - r * 0.98f, cx + fr * 0.4f, cy - r * 0.86f)
+        path.quadTo(cx + fr * 0.95f, cy - r * 0.78f, cx + fr * 1.0f, cy - r * 0.52f)
+        path.lineTo(cx + fr * 1.02f, base)
+        path.close()
+        extraFill.color = SANTA_RED
+        c.drawPath(path, extraFill)
+        extraFill.color = SANTA_FUR
+        c.drawCircle(cx + fr * 1.0f, cy - r * 0.5f, r * 0.12f, accLine)
+        c.drawCircle(cx + fr * 1.0f, cy - r * 0.5f, r * 0.12f, extraFill)
+        c.restore()
+        // Fur trim along the brim.
+        rect.set(cx - fr * 1.12f, base - r * 0.1f, cx + fr * 1.12f, base + r * 0.12f)
+        c.drawRoundRect(rect, r * 0.11f, r * 0.11f, accLine)
+        c.drawRoundRect(rect, r * 0.11f, r * 0.11f, extraFill)
+    }
+
     // --- features --------------------------------------------------------------------------
 
     /** Two eyes that blink, look around, squint when pressed and turn into ^ ^ when happy. */
@@ -622,5 +689,12 @@ class BubbleRenderer {
     private companion object {
         /** How much a character shrinks while wearing something on its head. */
         const val HAT_SCALE = 0.78f
+
+        const val SANTA_SKIN = 0xFFFFD6BC.toInt()
+        const val SANTA_FUR = 0xFFFFFFFF.toInt()
+        const val SANTA_OUTLINE = 0x33000000
+        const val SANTA_RED = 0xFFD32F2F.toInt()
+        const val SANTA_NOSE = 0xFFFF8A80.toInt()
+        const val SANTA_EYES = 0xFF2B1A12.toInt()
     }
 }

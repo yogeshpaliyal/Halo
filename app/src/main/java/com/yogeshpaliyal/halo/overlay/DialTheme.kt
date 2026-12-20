@@ -10,12 +10,14 @@ enum class DialTheme(@StringRes val labelRes: Int) {
     GLASS(R.string.dial_glass),
     NEON(R.string.dial_neon),
     DAYLIGHT(R.string.dial_daylight),
+    CHRISTMAS(R.string.dial_christmas),
 }
 
 /**
  * The colours one theme resolves to. Shared by the real dial and the previews in settings.
  * [edgeOuter]/[edgeInner] are thin lines along the band's edges (0 = none); [edgeGlow] makes
- * them glow; [blur] asks Android to blur the screen behind the dial where supported.
+ * them glow; [blur] asks Android to blur the screen behind the dial where supported;
+ * [snow] lets snowflakes drift down the screen while the dial is open.
  */
 data class DialColors(
     val scrim: Int,
@@ -29,6 +31,7 @@ data class DialColors(
     val pillText: Int,
     val hintText: Int,
     val blur: Boolean = false,
+    val snow: Boolean = false,
 ) {
     companion object {
         fun of(theme: DialTheme, palette: BubblePalette): DialColors = when (theme) {
@@ -67,6 +70,15 @@ data class DialColors(
                 edgeOuter = 0x1F000000, edgeInner = 0x14000000,
                 glow = 0x402D7FF9,
                 pill = 0xFF1B1530.toInt(), pillText = 0xFFFFFFFF.toInt(), hintText = 0xFF1B1530.toInt(),
+            )
+            DialTheme.CHRISTMAS -> DialColors(
+                // A pine green wreath trimmed in red and gold, under falling snow.
+                scrim = 0xFF06140C.toInt(), scrimAlpha = 185,
+                band = 0xF0145A32.toInt(),
+                edgeOuter = 0xFFE53935.toInt(), edgeInner = 0xFFFFD54F.toInt(),
+                glow = 0x80FFD54F.toInt(),
+                pill = 0xFFD32F2F.toInt(), pillText = 0xFFFFFFFF.toInt(), hintText = 0xFFFFFFFF.toInt(),
+                snow = true,
             )
         }
 
