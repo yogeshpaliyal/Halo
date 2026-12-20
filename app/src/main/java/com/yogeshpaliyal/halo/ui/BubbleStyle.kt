@@ -226,6 +226,17 @@ fun DialPreview(theme: DialTheme, palette: BubblePalette, modifier: Modifier) {
         )
         Canvas(Modifier.matchParentSize()) {
             drawRect(Color(c.scrim).copy(alpha = c.scrimAlpha / 255f))
+            if (c.snow) {
+                // A few still snowflakes, like the ones that drift down the real dial.
+                listOf(0.55f to 0.12f, 0.82f to 0.3f, 0.68f to 0.62f, 0.92f to 0.8f, 0.4f to 0.88f, 0.3f to 0.2f)
+                    .forEachIndexed { i, (fx, fy) ->
+                        drawCircle(
+                            Color.White.copy(alpha = 0.85f),
+                            radius = size.height * (if (i % 2 == 0) 0.03f else 0.02f),
+                            center = androidx.compose.ui.geometry.Offset(size.width * fx, size.height * fy),
+                        )
+                    }
+            }
             val cx = size.width * 0.06f
             val cy = size.height / 2f
             val r = size.height * 0.36f

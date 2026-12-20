@@ -163,6 +163,7 @@
     <string name="character_sprout">ふたば</string>
     <string name="character_star">ほし</string>
     <string name="character_bot">ロボ</string>
+    <string name="character_santa">サンタ</string>
     <string name="palette_wallpaper">壁紙</string>
     <string name="palette_midnight">ミッドナイト</string>
     <string name="palette_sunset">サンセット</string>
@@ -206,6 +207,7 @@
     <string name="dial_glass">ガラス</string>
     <string name="dial_neon">ネオン</string>
     <string name="dial_daylight">デイライト</string>
+    <string name="dial_christmas">クリスマス</string>
 
     <!-- Custom avatar -->
     <string name="character_custom">あなたの写真</string>

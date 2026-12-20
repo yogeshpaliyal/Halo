@@ -172,6 +172,7 @@
     <string name="character_sprout">Росток</string>
     <string name="character_star">Звезда</string>
     <string name="character_bot">Робот</string>
+    <string name="character_santa">Дед Мороз</string>
     <string name="palette_wallpaper">Обои</string>
     <string name="palette_midnight">Полночь</string>
     <string name="palette_sunset">Закат</string>
@@ -215,6 +216,7 @@
     <string name="dial_glass">Стекло</string>
     <string name="dial_neon">Неон</string>
     <string name="dial_daylight">День</string>
+    <string name="dial_christmas">Рождество</string>
 
     <!-- Custom avatar -->
     <string name="character_custom">Ваше фото</string>

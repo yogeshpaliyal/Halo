@@ -208,6 +208,7 @@
     <string name="character_sprout">Sprout</string>
     <string name="character_star">Star</string>
     <string name="character_bot">Bot</string>
+    <string name="character_santa">Santa</string>
     <string name="palette_wallpaper">Wallpaper</string>
     <string name="palette_midnight">Midnight</string>
     <string name="palette_sunset">Sunset</string>
@@ -251,6 +252,7 @@
     <string name="dial_glass">Glass</string>
     <string name="dial_neon">Neon</string>
     <string name="dial_daylight">Daylight</string>
+    <string name="dial_christmas">Christmas</string>
 
     <!-- Custom avatar -->
     <string name="character_custom">Your photo</string>

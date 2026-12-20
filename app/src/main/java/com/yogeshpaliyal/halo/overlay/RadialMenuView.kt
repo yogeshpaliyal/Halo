@@ -260,6 +260,20 @@ class RadialMenuView(
     private val arcRect = RectF()
     private val pillRect = RectF()
 
+    /** Christmas: snowflakes as (x 0..1, start 0..1, radius dp, speed screens/s, sway phase). */
+    private val flakes: List<FloatArray> = if (!theme.snow) emptyList() else {
+        val rnd = java.util.Random(25)
+        List(46) {
+            floatArrayOf(
+                rnd.nextFloat(), rnd.nextFloat(),
+                1.5f + rnd.nextFloat() * 2.5f,
+                0.05f + rnd.nextFloat() * 0.07f,
+                rnd.nextFloat() * 6.28f,
+            )
+        }
+    }
+    private val snowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+
     private var anim: ValueAnimator? = null
 
     fun show() {
@@ -815,8 +829,24 @@ class RadialMenuView(
         val fade = progress.coerceIn(0f, 1f)
         scrim.alpha = (fade * theme.scrimAlpha).toInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), scrim)
+        if (flakes.isNotEmpty()) drawSnow(canvas, fade)
         drawDial(canvas, p, fade)
         drawSnooze(canvas, p, fade)
+    }
+
+    /** Snow drifting down behind the dial; keeps redrawing only while the dial is on screen. */
+    private fun drawSnow(canvas: Canvas, fade: Float) {
+        val t = android.os.SystemClock.uptimeMillis() / 1000f
+        val h = height.toFloat()
+        val w = width.toFloat()
+        for (f in flakes) {
+            val size = dp(f[2])
+            val y = ((f[1] + t * f[3]) % 1f) * (h + 2 * size) - size
+            val x = f[0] * w + sin(t * 0.9f + f[4]) * dp(12f)
+            snowPaint.alpha = (fade * (140 + f[2] * 25)).toInt().coerceAtMost(255)
+            canvas.drawCircle(x, y, size, snowPaint)
+        }
+        postInvalidateOnAnimation()
     }
 
     private fun drawDial(canvas: Canvas, p: Float, fade: Float) {
