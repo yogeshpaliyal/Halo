@@ -5,24 +5,34 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import java.lang.ref.WeakReference
 
 /**
- * Invisible, instant activity that gives Halo back the right to change the volume.
+ * Invisible activity that lets Halo change the volume from the dial over other apps.
  *
- * Android only lets an app with no visible activity change the volume when its foreground
- * service was started "while in use", that is while the app was on screen. After Halo is swiped
- * out of recents the system restarts [HaloService] in the background, without that access, and
- * from then on every volume change from the dial is silently ignored (issue #17). Starting the
- * service again from a visible activity grants the access. Halo may start an activity from the
- * background because it can draw over other apps.
+ * Android ignores volume changes from an app with no visible activity unless its foreground
+ * service qualifies. On some phones (OxygenOS on Android 16, issues #17 and #57) Halo's
+ * foreground service never qualifies, even when it was started while Halo was on screen, so
+ * every change from the dial is silently dropped. Only a visible activity helps there.
  *
- * The dial opens this the first time a volume change is ignored. It sets the volume the slider
- * asked for while it is on screen, re-starts the service, and closes straight away.
+ * So the dial opens this the first time a volume change is ignored, and it stays (invisible, on
+ * top of the current app) while the dial is open, so every later change from the slider and the
+ * mute button goes through. It sets the latest step the slider asked for as soon as it is on
+ * screen, and closes when the dial closes ([release]). Halo may start an activity from the
+ * background because it can draw over other apps, and its dial is on screen at that moment.
+ *
+ * It also re-starts the service while on screen, which gives the service "while in use" access
+ * where that is enough on its own (stock Android after Halo was swiped from recents).
  */
 class AudioAccessActivity : Activity() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val closeLater = Runnable { close() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +41,8 @@ class AudioAccessActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        instance = WeakReference(this)
+        launchedAt = 0L
         // On screen now: this re-start of the service is "while in use".
         runCatching {
             ContextCompat.startForegroundService(
@@ -38,11 +50,35 @@ class AudioAccessActivity : Activity() {
                 Intent(this, HaloService::class.java).setAction(HaloService.ACTION_AUDIO_ACCESS),
             )
         }.onFailure { Log.w(TAG, "Couldn't re-start the service", it) }
-        val index = intent.getIntExtra(EXTRA_VOLUME_INDEX, -1)
+        applyPending()
+        if (released) {
+            close()
+        } else {
+            // Never linger over the user's app if the dial somehow doesn't say it closed.
+            handler.removeCallbacks(closeLater)
+            handler.postDelayed(closeLater, MAX_HOLD_MS)
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(closeLater)
+        if (instance?.get() === this) instance = null
+        super.onDestroy()
+    }
+
+    /** Sets the latest volume step the dial asked for, now that an activity is on screen. */
+    private fun applyPending() {
+        val index = pendingIndex
+        pendingIndex = -1
         if (index >= 0 && !SystemControls.setVolumeIndex(this, index)) {
             Log.w(TAG, "Volume still ignored with an activity on screen")
         }
-        finish()
+    }
+
+    private fun close() {
+        handler.removeCallbacks(closeLater)
+        if (instance?.get() === this) instance = null
+        if (!isFinishing) finish()
         noAnimation()
     }
 
@@ -58,18 +94,37 @@ class AudioAccessActivity : Activity() {
 
     companion object {
         private const val TAG = "HaloVolume"
-        private const val EXTRA_VOLUME_INDEX = "volume_index"
-        /** Don't keep flashing an activity if access can't be won back on this phone. */
-        private const val RETRY_MS = 60_000L
-        private var lastOpened = 0L
+        /** Longest it stays on top of the user's app, in case the dial never says it closed. */
+        private const val MAX_HOLD_MS = 20_000L
+        /** A launch that hasn't shown up by then was blocked; the next ignored change tries again. */
+        private const val LAUNCH_TIMEOUT_MS = 2_000L
 
-        /** Opens it, unless it was tried in the last minute. */
-        fun open(context: Context, volumeIndex: Int) {
+        // All on the main thread: the dial, the service and this activity share it.
+        private var instance: WeakReference<AudioAccessActivity>? = null
+        /** Volume step to set once on screen, or -1. */
+        private var pendingIndex = -1
+        /** The dial closed: close as soon as the pending step is set. */
+        private var released = false
+        /** When the last launch was asked for, while it hasn't shown up yet (0 = none). */
+        private var launchedAt = 0L
+
+        /**
+         * A volume change to [volumeIndex] was ignored. Sets it through the activity, opening it
+         * if needed, and keeps it open until [release] so the next changes go through too.
+         */
+        fun hold(context: Context, volumeIndex: Int) {
+            released = false
+            pendingIndex = volumeIndex
+            val open = instance?.get()
+            if (open != null && !open.isFinishing) {
+                open.applyPending()
+                return
+            }
             val now = SystemClock.elapsedRealtime()
-            if (lastOpened != 0L && now - lastOpened < RETRY_MS) return
-            lastOpened = now
+            // Already on its way: it picks up the newest step when it shows.
+            if (launchedAt != 0L && now - launchedAt < LAUNCH_TIMEOUT_MS) return
+            launchedAt = now
             val intent = Intent(context, AudioAccessActivity::class.java)
-                .putExtra(EXTRA_VOLUME_INDEX, volumeIndex)
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_NO_ANIMATION or
@@ -77,7 +132,16 @@ class AudioAccessActivity : Activity() {
                         Intent.FLAG_ACTIVITY_NO_HISTORY,
                 )
             runCatching { context.startActivity(intent) }
-                .onFailure { Log.w(TAG, "Couldn't open AudioAccessActivity", it) }
+                .onFailure {
+                    launchedAt = 0L
+                    Log.w(TAG, "Couldn't open AudioAccessActivity", it)
+                }
+        }
+
+        /** The dial closed. Closes the activity, after it has set a step still on its way. */
+        fun release() {
+            released = true
+            instance?.get()?.close()
         }
     }
 }
