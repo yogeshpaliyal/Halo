@@ -480,8 +480,9 @@ class HaloService : Service() {
             removeMenu()
             runCatching { startActivity(SystemControls.writeSettingsIntent(this)) }
         }
-        // Volume change ignored: Halo was restarted in the background without audio access.
-        view.onVolumeBlocked = { index -> AudioAccessActivity.open(this, index) }
+        // Volume change ignored without a visible activity: keep an invisible one up while the
+        // dial is open, so the slider works over other apps (#17, #57).
+        view.onVolumeBlocked = { index -> AudioAccessActivity.hold(this, index) }
         if (tapMode) armTapMode(view)
         wm.addView(view, menuParams)
         menu = view
@@ -501,6 +502,8 @@ class HaloService : Service() {
         val owner = menuOwner
         menu = null
         menuOwner = null
+        // The volume slider is gone with the dial: let the user's app have the screen back.
+        AudioAccessActivity.release()
         if (!animate) {
             closingMenus.forEach { runCatching { wm.removeView(it) } }
             closingMenus.clear()

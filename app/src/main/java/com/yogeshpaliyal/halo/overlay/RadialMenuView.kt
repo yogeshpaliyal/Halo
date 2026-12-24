@@ -159,16 +159,14 @@ class RadialMenuView(
     var onBrightnessLocked: (() -> Unit)? = null
 
     /**
-     * The system ignored a volume change (Halo lost its audio access in the background). Called
-     * at most once per dial, with the volume step that should have been set.
+     * The system ignored a volume change (Halo has no visible activity and its service doesn't
+     * count). Called for every ignored change, with the volume step that should have been set, so
+     * the latest one is what ends up applied.
      */
     var onVolumeBlocked: ((Int) -> Unit)? = null
-    private var volumeBlockedReported = false
 
     private fun applyVolume(index: Int) {
         if (SystemControls.setVolumeIndex(context, index)) return
-        if (volumeBlockedReported) return
-        volumeBlockedReported = true
         onVolumeBlocked?.invoke(index)
     }
 
@@ -567,7 +565,7 @@ class RadialMenuView(
                 Slider.VOLUME -> {
                     volume = sliderBefore
                     volumeIndex = SystemControls.volumeIndex(context, sliderBefore)
-                    SystemControls.setVolumeIndex(context, volumeIndex)
+                    applyVolume(volumeIndex)
                 }
             }
         }
