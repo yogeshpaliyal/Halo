@@ -1,11 +1,11 @@
 # Halo stats
 
-Updated 2026-12-25T10:24:49+00:00 by the `Stats snapshot` workflow on [yogeshpaliyal/Halo](https://github.com/yogeshpaliyal/Halo).
+Updated 2026-12-26T09:51:39+00:00 by the `Stats snapshot` workflow on [yogeshpaliyal/Halo](https://github.com/yogeshpaliyal/Halo).
 Collected from GitHub's APIs only; the Halo app contains no tracking.
 
 | Metric | Value |
 | --- | --- |
-| Total APK downloads (all releases) | 1528 |
+| Total APK downloads (all releases) | 1533 |
 | Stars | 34 (+2 in 7 days) |
 | Forks | 5 |
 | Open issues and PRs | 4 |
@@ -14,7 +14,7 @@ Collected from GitHub's APIs only; the Halo app contains no tracking.
 
 | Release | Downloads |
 | --- | --- |
-| v0.1.13 | 408 |
+| v0.1.13 | 413 |
 | v0.1.3 | 315 |
 | latest-master | 161 |
 | v0.1.7 | 142 |
