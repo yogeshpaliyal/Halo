@@ -108,9 +108,9 @@ class HaloService : Service() {
         docks.forEach { it.view?.refreshStyle() }
         // Rotation or fold/unfold: re-dock to the same side of the new screen size.
         if (docks.isNotEmpty()) {
-            val homes = docks.map { dock -> (dock.restY ?: dock.params.y).also { dock.restY = null } }
+            docks.forEach { it.restY = null }
             removeMenu(animate = false)
-            docks.zip(homes).forEach { (dock, y) -> dock.redock(y) }
+            docks.forEach { it.redock() }
             // Folding or unfolding can change whether the second bubble belongs on this screen.
             updateSecondBubble()
         }
@@ -645,17 +645,28 @@ class HaloService : Service() {
 
         private fun savedRight(): Boolean = Prefs.bubbleOnRight(ctx) != second
 
+        /**
+         * The height the user last left this bubble at. It's only written when the user places
+         * the bubble, never when a smaller screen (landscape) pushes it up, so rotating back
+         * returns it to where it was.
+         */
+        private fun savedY(): Int {
+            val defaultY = (screenSize().y * 0.4f).toInt()
+            return if (second) Prefs.secondBubbleY(ctx, defaultY) else Prefs.bubbleY(ctx, defaultY)
+        }
+
+        private fun saveY(y: Int) {
+            if (second) Prefs.saveSecondBubbleY(ctx, y) else Prefs.saveBubble(ctx, onRight, y)
+        }
+
         fun add() {
-            val screen = screenSize()
             onRight = savedRight()
             params = overlayParams(bubbleSize, bubbleSize, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
             setNoLimits(Prefs.tuckBubble(ctx))
             // Added while the others are hidden (full screen, hidden app): start hidden too.
             if (hiddenNow) params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            val defaultY = (screen.y * 0.4f).toInt()
-            val y = if (second) Prefs.secondBubbleY(ctx, defaultY) else Prefs.bubbleY(ctx, defaultY)
             // Work out the docked position first, then add the window already in place.
-            snapTo(onRight, y, animate = false)
+            snapTo(onRight, savedY(), animate = false)
             val v = BubbleView(ctx, this)
             view = v
             wm.addView(v, params)
@@ -673,11 +684,12 @@ class HaloService : Service() {
 
         fun resize(oldSize: Int) {
             val v = view ?: return
-            val centerY = params.y + oldSize / 2
             params.width = bubbleSize
             params.height = bubbleSize
             runCatching { wm.updateViewLayout(v, params) }
-            snapTo(onRight, centerY - bubbleSize / 2, animate = false)
+            // Keep the same centre, based on the saved height so a landscape limit isn't kept.
+            saveY(savedY() + (oldSize - bubbleSize) / 2)
+            snapTo(onRight, savedY(), animate = false)
         }
 
         /** Hidden bubbles must not catch touches meant for the game underneath. */
@@ -692,8 +704,12 @@ class HaloService : Service() {
             v.setHidden(hide)
         }
 
-        /** Rotation or fold/unfold: re-dock to the same side of the new screen size. */
-        fun redock(homeY: Int) = snapTo(onRight, homeY, animate = false)
+        /**
+         * Rotation or fold/unfold: re-dock to the same side of the new screen size, starting
+         * from the saved height rather than the current one, which may have been limited by
+         * the previous (shorter) screen.
+         */
+        fun redock() = snapTo(onRight, savedY(), animate = false)
 
         /** Moves the bubble window, optionally animating both axes. */
         fun moveBubble(targetX: Int, targetY: Int, animate: Boolean) {
@@ -724,14 +740,16 @@ class HaloService : Service() {
         /**
          * Docks to a side. Animated snaps (after a drag) land fully out and tuck in a moment later;
          * instant ones (start, rotation, resize) go straight to the tucked spot when tucking is on.
+         * Only [save] (the user dropping the bubble) stores the new height; snaps that merely fit
+         * the bubble onto the current screen leave the saved height alone.
          */
-        fun snapTo(right: Boolean, y: Int, animate: Boolean) {
+        fun snapTo(right: Boolean, y: Int, animate: Boolean, save: Boolean = false) {
             val screen = screenSize()
             val (top, bottom) = safeInsets()
             onRight = right
             val maxY = (screen.y - bottom - bubbleSize).coerceAtLeast(top)
             val targetY = y.coerceIn(top, maxY)
-            if (second) Prefs.saveSecondBubbleY(ctx, targetY) else Prefs.saveBubble(ctx, right, targetY)
+            if (save) saveY(targetY)
             if (animate) {
                 moveBubble(dockedX(right), targetY, animate = true)
                 scheduleTuck()
@@ -814,7 +832,7 @@ class HaloService : Service() {
 
         override fun onDragEnd(rawX: Float, rawY: Float) {
             val right = rawX > screenSize().x / 2f
-            snapTo(right = right, y = params.y, animate = true)
+            snapTo(right = right, y = params.y, animate = true, save = true)
             // The second bubble's side is the first's opposite: dropping it across swaps them,
             // and the first bubble slides over (through the side setting's listener).
             if (second && Prefs.bubbleOnRight(ctx) == right) Prefs.setBubbleOnRight(ctx, !right)
