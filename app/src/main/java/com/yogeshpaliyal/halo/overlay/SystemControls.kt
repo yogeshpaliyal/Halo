@@ -16,9 +16,10 @@ import kotlin.math.sqrt
  * Brightness needs "Modify system settings" (WRITE_SETTINGS), which the user grants in
  * Settings. Volume needs no permission, but newer Android versions (and some OEM builds, such
  * as OxygenOS on Android 16) silently ignore volume changes from an app that has no visible
- * activity and whose foreground service lacks "while in use" access. That is the case once
- * Halo's task is swiped away and the system restarts the service. [setVolumeIndex] reads the
- * volume back so the caller can tell, and [AudioAccessActivity] gets the access back.
+ * activity and whose foreground service doesn't qualify (on stock Android, one without "while in
+ * use" access, as after Halo's task is swiped away; on some OEM builds, Halo's service never
+ * qualifies). [setVolumeIndex] reads the volume back so the caller can tell, and
+ * [AudioAccessActivity] keeps an invisible activity up while the dial is open.
  */
 object SystemControls {
 
